@@ -11,12 +11,9 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.prompts import PromptTemplate
 
 from langchain_chroma import Chroma
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_groq import ChatGroq
 
-from langchain_huggingface import (
-    HuggingFaceEmbeddings,
-    ChatHuggingFace,
-    HuggingFaceEndpoint,
-)
 
 # =========================================================
 # ENVIRONMENT
@@ -45,8 +42,14 @@ def get_embeddings():
     if _embeddings is None:
         print("Loading embedding model...")
         _embeddings = HuggingFaceEmbeddings(
-            model_name="sentence-transformers/all-MiniLM-L6-v2"
-        )
+    model_name="sentence-transformers/all-MiniLM-L6-v2",
+    model_kwargs={
+        "device": "cpu"
+    },
+    encode_kwargs={
+        "normalize_embeddings": True
+    }
+)
     return _embeddings
 
 
@@ -54,13 +57,11 @@ def get_model():
     global _model
     if _model is None:
         print("Loading LLM...")
-        llm = HuggingFaceEndpoint(
-            repo_id="meta-llama/Llama-3.1-8B-Instruct",
-            huggingfacehub_api_token=HF_TOKEN,
-            max_new_tokens=512,
-            temperature=0.7,
-        )
-        _model = ChatHuggingFace(llm=llm)
+        llm = ChatGroq(
+    model="openai/gpt-oss-120b",
+    temperature=0.2
+)
+        _model = ChatGroq(llm=llm)
     return _model
 
 
