@@ -19,14 +19,12 @@ from langchain_groq import ChatGroq
 # ENVIRONMENT
 # =========================================================
 
-HF_TOKEN = os.getenv("HF_TOKEN")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
-print("Token loaded:", HF_TOKEN is not None)
+if not GROQ_API_KEY:
+    raise ValueError("GROQ_API_KEY not found in environment")
 
-if not HF_TOKEN:
-    raise ValueError(
-        "HUGGINGFACEHUB_API_TOKEN not found in .env"
-    )
+print("Groq API key loaded successfully")
 
 
 # =========================================================
@@ -55,13 +53,16 @@ def get_embeddings():
 
 def get_model():
     global _model
+
     if _model is None:
         print("Loading LLM...")
-        llm = ChatGroq(
-    model="openai/gpt-oss-120b",
-    temperature=0.2
-)
-        _model = ChatGroq(llm=llm)
+
+        _model = ChatGroq(
+            model="openai/gpt-oss-120b",
+            temperature=0.2,
+            api_key=GROQ_API_KEY
+        )
+
     return _model
 
 

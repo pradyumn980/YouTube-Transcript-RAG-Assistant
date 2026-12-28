@@ -35,7 +35,9 @@ function App() {
       });
 
       if (!response.ok) {
-        throw new Error("Unable to analyze video");
+        throw new Error(
+           data.detail || data.message || "Unable to analyze video"
+        );
       }
 
       const data = await response.json();
