@@ -9,5 +9,6 @@ langchain-text-splitters
 langchain-chroma
 langchain-huggingface
 chromadb
+langchain-groq
 sentence-transformers
 huggingface-hub
