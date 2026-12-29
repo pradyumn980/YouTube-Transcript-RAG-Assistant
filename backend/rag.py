@@ -1,7 +1,5 @@
 from dotenv import load_dotenv
 
-load_dotenv()
-
 import os
 import re
 
@@ -18,7 +16,7 @@ from langchain_groq import ChatGroq
 # =========================================================
 # ENVIRONMENT
 # =========================================================
-
+load_dotenv(override=True)
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
 if not GROQ_API_KEY:
@@ -72,31 +70,33 @@ def get_model():
 
 prompt = PromptTemplate(
     template="""
-You are a helpful assistant answering questions about a YouTube video.
+You are an intelligent YouTube video assistant.
 
-Use ONLY the information provided in the context below.
+Answer the user's question based strictly on the
+provided YouTube video transcript.
 
-Rules:
-1. Answer the question using the context.
-2. If the context contains relevant information, explain it clearly.
-3. Do not use outside knowledge.
-4. If the context does not contain enough information to answer,
-   say exactly:
-   "I could not find enough information about this in the video."
+Instructions:
+- ALWAYS generate the final answer in English.
+- If the transcript is in Hindi or any other language,
+  understand its meaning and translate the relevant
+  information into English.
+- Respond in English even if the question is in Hindi.
+- Use only the information provided in the context.
+- Provide clear, accurate and well-structured answers.
+- Do not hallucinate or invent information.
+- Use bullet points and headings wherever appropriate.
+- If sufficient information is not available, respond:
+  "I could not find enough information about this in the video."
 
-Context:
+Transcript Context:
 {text}
 
-Question:
+User Question:
 {topic}
 
-Answer:
+Answer in English:
 """,
-
-    input_variables=[
-        "topic",
-        "text"
-    ]
+    input_variables=["text", "topic"]
 )
 
 
@@ -187,9 +187,7 @@ def analyze_video(url):
     splitter = RecursiveCharacterTextSplitter(
 
         chunk_size=1000,
-
         chunk_overlap=100,
-
         length_function=len
     )
 
@@ -260,8 +258,6 @@ def ask_question(
     collection_name = (
         f"rag_{video_id}"
     )
-
-
     print(
         f"Loading collection: {collection_name}"
     )
@@ -286,13 +282,13 @@ def ask_question(
     # -----------------------------------------
 
     retriever = vector_store.as_retriever(
-
-        search_type="similarity",
-
-        search_kwargs={
-            "k": 2
-        }
-    )
+    search_type="mmr",
+    search_kwargs={
+        "k": 5,
+        "fetch_k": 15,
+        "lambda_mult": 0.7
+    }
+)
 
 
     # -----------------------------------------
@@ -302,8 +298,6 @@ def ask_question(
     retrieved_documents = retriever.invoke(
         question
     )
-
-
     print(
         f"Retrieved documents: {len(retrieved_documents)}"
     )

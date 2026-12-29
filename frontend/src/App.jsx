@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import {
   Send,
@@ -9,6 +10,11 @@ import {
   Play,
 } from "lucide-react";
 
+const API_URL =
+  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+
+console.log("Backend API URL:", API_URL);
+
 function App() {
   const [url, setUrl] = useState("");
   const [question, setQuestion] = useState("");
@@ -18,66 +24,106 @@ function App() {
   const [loadingAnswer, setLoadingAnswer] = useState(false);
   const [error, setError] = useState("");
 
+  // ==========================================
+  // ANALYZE VIDEO
+  // ==========================================
+
   const analyzeVideo = async () => {
-    if (!url.trim()) return;
+    if (!url.trim() || loadingVideo) return;
 
     setLoadingVideo(true);
     setError("");
     setAnswer("");
+    setVideo(null);
+    setQuestion("");
 
     try {
-      const response = await fetch("https://youtube-transcript-rag-assistant.onrender.com/api/video/analyze", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ url }),
-      });
+      const response = await fetch(
+        `${API_URL}/api/video/analyze`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            url: url.trim(),
+          }),
+        }
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      console.log("HTTP STATUS:", response.status);
+      console.log("BACKEND RESPONSE:", data);
 
       if (!response.ok) {
         throw new Error(
-           data.detail || data.message || "Unable to analyze video"
+          typeof data.detail === "string"
+            ? data.detail
+            : data.message || `Unable to analyze video (${response.status})`
         );
       }
 
-      const data = await response.json();
+      if (!data.video_id) {
+        throw new Error("Backend did not return a video ID");
+      }
 
-console.log("BACKEND RESPONSE:", data);
+      setVideo(data);
 
-setVideo(data);
     } catch (err) {
+      console.error("ANALYZE ERROR:", err);
       setError(err.message);
+
     } finally {
       setLoadingVideo(false);
     }
   };
 
+  // ==========================================
+  // ASK QUESTION
+  // ==========================================
+
   const askQuestion = async () => {
-    if (!question.trim() || !video) return;
+    if (!question.trim() || !video || loadingAnswer) return;
 
     setLoadingAnswer(true);
     setError("");
+    setAnswer("");
 
     try {
-      const response = await fetch("https://youtube-transcript-rag-assistant.onrender.com/api/video/ask", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          video_id: video.video_id,
-          question,
-        }),
-      });
+      const response = await fetch(
+        `${API_URL}/api/video/ask`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            video_id: video.video_id,
+            question: question.trim(),
+          }),
+        }
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      console.log("HTTP STATUS:", response.status);
+      console.log("ANSWER RESPONSE:", data);
 
       if (!response.ok) {
-        throw new Error("Unable to generate answer");
+        throw new Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : data.message || `Unable to generate answer (${response.status})`
+        );
       }
 
-      const data = await response.json();
       setAnswer(data.answer);
+
     } catch (err) {
+      console.error("QUESTION ERROR:", err);
       setError(err.message);
+
     } finally {
       setLoadingAnswer(false);
     }
