@@ -20,6 +20,7 @@ app.add_middleware(
     CORSMiddleware,
 
     allow_origins=[
+        "https://you-tube-transcript-rag-assistant-five.vercel.app",
         "http://localhost:5173",
         "*"
     ],
