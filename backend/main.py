@@ -2,6 +2,7 @@ import os
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from groq import AuthenticationError
 from pydantic import BaseModel
 
 
@@ -114,6 +115,16 @@ def ask_question_api(
             "answer": answer
         }
 
+
+    except AuthenticationError as e:
+        print("Question error: Groq rejected the configured API key.", flush=True)
+        raise HTTPException(
+            status_code=502,
+            detail=(
+                "Groq rejected GROQ_API_KEY. Set a valid Groq API key in "
+                "Render's Environment settings and redeploy."
+            )
+        ) from e
 
     except Exception as e:
         print(

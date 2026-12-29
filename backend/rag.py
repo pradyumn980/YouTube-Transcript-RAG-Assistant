@@ -18,8 +18,8 @@ from langchain_groq import ChatGroq
 # =========================================================
 # ENVIRONMENT
 # =========================================================
-load_dotenv(override=True)
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+load_dotenv(override=False)
+GROQ_API_KEY = (os.getenv("GROQ_API_KEY") or "").strip()
 SUPADATA_API_KEY = os.getenv("SUPADATA_API_KEY")
 
 if not GROQ_API_KEY:

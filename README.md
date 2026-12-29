@@ -1,6 +1,6 @@
 # 🤖 YouTube Transcript RAG Assistant
 
-A Retrieval-Augmented Generation (RAG) pipeline built with Python and LangChain that automatically fetches YouTube video transcripts, indexes them into a vector database (ChromaDB), and answers user questions strictly based on the video context using Hugging Face's inference API.
+A Retrieval-Augmented Generation (RAG) pipeline built with Python and LangChain that automatically fetches YouTube video transcripts, indexes them into a vector database (ChromaDB), and answers user questions strictly based on the video context using the Groq API.
 
 ---
 
@@ -39,3 +39,8 @@ A Retrieval-Augmented Generation (RAG) pipeline built with Python and LangChain 
          │
          ▼
   [ Final Answer ]
+```
+
+## Render Configuration
+
+Set `GROQ_API_KEY` in the Render service's Environment settings to a valid, active Groq API key without quote characters, then redeploy. Do not paste the key into source code or commit it.
