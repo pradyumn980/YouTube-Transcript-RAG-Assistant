@@ -2,7 +2,7 @@ from dotenv import load_dotenv
 
 import os
 import re
-
+import requests
 from youtube_transcript_api import YouTubeTranscriptApi
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -18,6 +18,7 @@ from langchain_groq import ChatGroq
 # =========================================================
 load_dotenv(override=True)
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+SUPADATA_API_KEY = os.getenv("SUPADATA_API_KEY")
 
 if not GROQ_API_KEY:
     raise ValueError("GROQ_API_KEY not found in environment")
@@ -130,6 +131,103 @@ def extract_video_id(url):
 
     return None
 
+# =========================================================
+# TRANSCRIPT EXTRACTION WITH FALLBACK
+# =========================================================
+
+def get_transcript(video_id):
+
+    # -----------------------------------------
+    # Method 1: YouTube Transcript API
+    # -----------------------------------------
+
+    try:
+        print("Trying YouTube Transcript API...", flush=True)
+
+        ytt_api = YouTubeTranscriptApi()
+
+        transcript = ytt_api.fetch(
+            video_id,
+            languages=["en", "hi"]
+        )
+
+        transcript_text = " ".join(
+            snippet.text for snippet in transcript
+        ).strip()
+
+        if transcript_text:
+            print("YouTube transcript fetched successfully")
+            return transcript_text
+
+        raise ValueError("Empty YouTube transcript")
+
+    except Exception as e:
+        print(
+            f"YouTube transcript failed: {type(e).__name__}",
+            flush=True
+        )
+
+    # -----------------------------------------
+    # Method 2: Supadata fallback
+    # -----------------------------------------
+
+    print("Trying Supadata API...", flush=True)
+
+    if not SUPADATA_API_KEY:
+        raise ValueError(
+            "SUPADATA_API_KEY not found in environment"
+        )
+
+    response = requests.get(
+        "https://api.supadata.ai/v1/transcript",
+
+        headers={
+            "x-api-key": SUPADATA_API_KEY
+        },
+
+        params={
+            "url": f"https://www.youtube.com/watch?v={video_id}",
+            "text": "true",
+            "lang": "en",
+            "mode": "native"
+        },
+
+        timeout=45
+    )
+
+    if response.status_code == 202:
+        raise ValueError(
+            "Transcript is still processing. "
+            "Asynchronous transcription is not supported yet."
+        )
+
+    if response.status_code != 200:
+        raise ValueError(
+            f"Supadata API error ({response.status_code}): "
+            f"{response.text}"
+        )
+
+    data = response.json()
+
+    transcript_text = data.get("content", "")
+
+    if not isinstance(transcript_text, str):
+        raise ValueError("Unexpected transcript format")
+
+    if not transcript_text.strip():
+        raise ValueError("Supadata returned an empty transcript")
+
+    print("Supadata transcript fetched successfully", flush=True)
+
+    return transcript_text.strip()
+
+# =========================================================
+# ANALYZE VIDEO
+# =========================================================
+
+# =========================================================
+# ANALYZE VIDEO
+# =========================================================
 
 # =========================================================
 # ANALYZE VIDEO
@@ -137,107 +235,47 @@ def extract_video_id(url):
 
 def analyze_video(url):
 
-    # -----------------------------------------
-    # Extract video ID
-    # -----------------------------------------
-
     video_id = extract_video_id(url)
 
     if not video_id:
+        raise ValueError("Invalid YouTube URL")
 
-        raise ValueError(
-            "Invalid YouTube URL"
-        )
+    print(f"Processing video: {video_id}", flush=True)
 
-
-    print(
-        f"Processing video: {video_id}"
-    )
-
-
-    # -----------------------------------------
-    # Get transcript
-    # -----------------------------------------
-
-    ytt_api = YouTubeTranscriptApi()
-
-    transcript = ytt_api.fetch(
-        video_id,
-        languages=["en","hi"]
-    )
-
-
-    transcript_text = " ".join(
-        snippet.text
-        for snippet in transcript
-    )
-
+    # Fetch transcript using automatic fallback
+    transcript_text = get_transcript(video_id)
 
     if not transcript_text:
+        raise ValueError("Transcript not available")
 
-        raise ValueError(
-            "Transcript not available"
-        )
-
-
-    # -----------------------------------------
     # Split transcript
-    # -----------------------------------------
-
     splitter = RecursiveCharacterTextSplitter(
-
         chunk_size=1000,
         chunk_overlap=100,
         length_function=len
     )
 
-
     chunks = splitter.create_documents(
         [transcript_text]
     )
 
+    print(f"Number of chunks: {len(chunks)}", flush=True)
 
-    print(
-        f"Number of chunks created: {len(chunks)}"
-    )
+    collection_name = f"rag_{video_id}"
 
-
-    # -----------------------------------------
-    # Create collection name
-    # -----------------------------------------
-
-    collection_name = (
-        f"rag_{video_id}"
-    )
-
-
-    # -----------------------------------------
-    # Create Chroma vector store
-    # -----------------------------------------
-
+    # Create vector store
     vector_store = Chroma.from_documents(
-
         documents=chunks,
-
         embedding=get_embeddings(),
-
         collection_name=collection_name,
-
         persist_directory="./chroma_db"
     )
 
-
-    print(
-        f"Vector store created: {collection_name}"
-    )
-
+    print(f"Vector store created: {collection_name}", flush=True)
 
     return {
-
         "video_id": video_id,
-
         "chunks": len(chunks),
-
         "collection_name": collection_name
     }
 

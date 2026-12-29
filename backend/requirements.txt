@@ -12,3 +12,4 @@ chromadb
 langchain-groq
 sentence-transformers
 huggingface-hub
+requests
