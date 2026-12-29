@@ -1,15 +1,10 @@
---extra-index-url https://download.pytorch.org/whl/cpu
 fastapi
 uvicorn[standard]
 python-dotenv
 youtube-transcript-api
-langchain
 langchain-core
-langchain-text-splitters
 langchain-chroma
-langchain-huggingface
 chromadb
 langchain-groq
-sentence-transformers
-huggingface-hub
+fastembed>=0.10,<1.0
 requests

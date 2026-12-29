@@ -2,14 +2,16 @@ from dotenv import load_dotenv
 
 import os
 import re
+import threading
 import requests
 from youtube_transcript_api import YouTubeTranscriptApi
 
-from langchain_text_splitters import RecursiveCharacterTextSplitter
+from fastembed import TextEmbedding
+from langchain_core.documents import Document
+from langchain_core.embeddings import Embeddings
 from langchain_core.prompts import PromptTemplate
 
 from langchain_chroma import Chroma
-from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_groq import ChatGroq
 
 
@@ -32,22 +34,63 @@ print("Groq API key loaded successfully")
 
 _embeddings = None
 _model = None
+_embeddings_lock = threading.Lock()
+
+MAX_TRANSCRIPT_CHARS = 1_000_000
+CHUNK_SIZE = 1000
+CHUNK_OVERLAP = 100
+
+
+def _split_transcript(text: str) -> list[str]:
+    chunks = []
+    start = 0
+    while start < len(text):
+        end = min(start + CHUNK_SIZE, len(text))
+        if end < len(text):
+            boundary = max(
+                text.rfind(separator, start + 1, end)
+                for separator in ("\n\n", "\n", " ")
+            )
+            if boundary > start:
+                end = boundary
+
+        chunk = text[start:end].strip()
+        if chunk:
+            chunks.append(chunk)
+        if end == len(text):
+            break
+        start = max(end - CHUNK_OVERLAP, start + 1)
+
+    return chunks
+
+
+class LocalEmbeddings(Embeddings):
+    def __init__(self):
+        self._model = TextEmbedding(
+            model_name="sentence-transformers/all-MiniLM-L6-v2",
+            threads=1,
+        )
+        self._inference_lock = threading.Lock()
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        with self._inference_lock:
+            return [
+                embedding.tolist()
+                for embedding in self._model.embed(texts, batch_size=64)
+            ]
+
+    def embed_query(self, text: str) -> list[float]:
+        with self._inference_lock:
+            return next(self._model.query_embed(text)).tolist()
 
 
 def get_embeddings():
     global _embeddings
-    if _embeddings is None:
-        print("Loading embedding model...")
-        _embeddings = HuggingFaceEmbeddings(
-    model_name="sentence-transformers/all-MiniLM-L6-v2",
-    model_kwargs={
-        "device": "cpu"
-    },
-    encode_kwargs={
-        "normalize_embeddings": True
-    }
-)
-    return _embeddings
+    with _embeddings_lock:
+        if _embeddings is None:
+            print("Loading local ONNX embedding model...", flush=True)
+            _embeddings = LocalEmbeddings()
+        return _embeddings
 
 
 def get_model():
@@ -248,16 +291,15 @@ def analyze_video(url):
     if not transcript_text:
         raise ValueError("Transcript not available")
 
-    # Split transcript
-    splitter = RecursiveCharacterTextSplitter(
-        chunk_size=1000,
-        chunk_overlap=100,
-        length_function=len
-    )
+    if len(transcript_text) > MAX_TRANSCRIPT_CHARS:
+        raise ValueError(
+            f"Transcript exceeds the {MAX_TRANSCRIPT_CHARS:,}-character processing limit."
+        )
 
-    chunks = splitter.create_documents(
-        [transcript_text]
-    )
+    chunks = [
+        Document(page_content=chunk)
+        for chunk in _split_transcript(transcript_text)
+    ]
 
     print(f"Number of chunks: {len(chunks)}", flush=True)
 

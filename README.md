@@ -7,10 +7,10 @@ A Retrieval-Augmented Generation (RAG) pipeline built with Python and LangChain 
 ## 📌 Features
 
 - 📹 **Automated Transcript Extraction**: Fetches transcripts directly from YouTube videos via `youtube-transcript-api`.
-- ✂️ **Smart Text Chunking**: Splits video transcripts into manageable context chunks using `RecursiveCharacterTextSplitter`.
-- 🔍 **Vector Search & Persistence**: Generates semantic embeddings with `sentence-transformers/all-MiniLM-L6-v2` and stores them in a local `ChromaDB` vector store.
+- ✂️ **Smart Text Chunking**: Splits transcripts into overlapping, size-bounded chunks without loading large tokenizer or model packages.
+- 🔍 **Vector Search & Persistence**: Generates local ONNX embeddings with FastEmbed and stores them in a local `ChromaDB` vector store.
 - 🎯 **Strict Context-Grounded QA**: Uses custom prompt templates ensuring responses are strictly grounded in the video transcript (minimizing hallucinations).
-- ⚡ **Hugging Face LLM Integration**: Powered by open-source LLMs hosted via Hugging Face Serverless Inference.
+- ⚡ **Groq LLM Integration**: Generates answers using the Groq API.
 
 ---
 
@@ -23,10 +23,10 @@ A Retrieval-Augmented Generation (RAG) pipeline built with Python and LangChain 
 [ YouTube Transcript API ] ──▶ Raw Transcript Text
          │
          ▼
-[ RecursiveCharacterTextSplitter ] ──▶ Text Chunks
+[ Bounded Transcript Chunker ] ──▶ Text Chunks
          │
          ▼
-[ HuggingFace Embeddings ] ──▶ Vector Embeddings
+[ FastEmbed ONNX Embeddings ] ──▶ Vector Embeddings
          │
          ▼
 [ ChromaDB Vector Store ] (Saved in ./chroma_db)
@@ -35,7 +35,7 @@ A Retrieval-Augmented Generation (RAG) pipeline built with Python and LangChain 
 [ User Query ] ──▶ [ Similarity Search Retriever ] ──▶ Context Chunks
                                                                │
                                                                ▼
-[ HuggingFace Inference Endpoint ] ◄── [ RAG Prompt Template ]
+[ Groq API ] ◄── [ RAG Prompt Template ]
          │
          ▼
   [ Final Answer ]
